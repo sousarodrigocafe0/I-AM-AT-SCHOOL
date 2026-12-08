@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#10243a">
+<title>EU NA ESCOLA 3D — Versão 1.1</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101b2b;color:#fff;font-family:system-ui,Arial}
+#game{position:fixed;inset:0}canvas{display:block}
+.panel{background:rgba(8,19,33,.82);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:10px;backdrop-filter:blur(8px)}
+#hud{position:fixed;top:8px;left:8px;right:8px;display:flex;gap:7px;flex-wrap:wrap;pointer-events:none}
+.stat{font-size:12px;min-width:82px}.stat b{display:block;font-size:15px;color:#ffd76a}
+#mission{position:fixed;top:86px;left:8px;max-width:245px;font-size:12px;line-height:1.35}
+#message{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);max-width:85%;text-align:center;font-weight:700;font-size:16px;display:none}
+#controls{position:fixed;bottom:14px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}
+#stick{width:126px;height:126px;border-radius:50%;background:#ffffff20;border:2px solid #ffffff70;position:relative;pointer-events:auto;touch-action:none}
+#nub{position:absolute;width:48px;height:48px;border-radius:50%;background:#fff9;left:37px;top:37px}
+#actions{display:grid;grid-template-columns:repeat(2,66px);gap:8px;pointer-events:auto}
+button{border:1px solid #ffffff66;background:#173b5d;color:white;border-radius:13px;padding:10px 7px;font-weight:700;font-size:12px;min-height:48px;touch-action:manipulation}
+button:active{background:#286a91}button.gold{background:#936b15}
+#topbuttons{position:fixed;right:8px;top:8px;display:flex;gap:6px}
+#overlay{position:fixed;inset:0;background:linear-gradient(145deg,#071321ed,#132f49ed);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+#menu{width:min(560px,100%);max-height:95%;overflow:auto}
+h1{font-size:clamp(25px,7vw,42px);line-height:1;margin:4px 0 8px;color:#ffd76a}
+h2{font-size:20px;margin:8px 0}p{font-size:13px;line-height:1.45;color:#d6e3f0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.card{background:#ffffff12;border:1px solid #ffffff25;border-radius:12px;padding:10px;font-size:12px}
+#dialog{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,90%);display:none;z-index:5}
+#dialog button{margin:4px}
+#hint{position:fixed;bottom:148px;left:50%;transform:translateX(-50%);font-size:11px;text-align:center;background:#071321bb;padding:6px 10px;border-radius:20px;white-space:nowrap}
+@media(min-width:800px){#controls{max-width:900px;left:50%;transform:translateX(-50%)}#mission{top:80px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div class="panel stat">DINHEIRO<b id="cash">100.000 Kz</b></div>
+ <div class="panel stat">HORA<b id="clock">12:00</b></div>
+ <div class="panel stat">DIA<b id="day">1 / 5</b></div>
+ <div class="panel stat">NOTA<b id="grade">0%</b></div>
+</div>
+<div id="mission" class="panel">Missão: chega ao portão da escola.</div>
+<div id="topbuttons"><button id="mapBtn">MAPA</button><button id="pauseBtn">Ⅱ</button></div>
+<div id="hint">Usa o comando circular para andar • aproxima-te e toca em INTERAGIR</div>
+<div id="controls">
+ <div id="stick"><div id="nub"></div></div>
+ <div id="actions"><button id="interact">INTERAGIR</button><button id="jump">SALTAR</button><button id="run">CORRER</button><button id="bag">MOCHILA</button></div>
+</div>
+<div id="message" class="panel"></div>
+<div id="dialog" class="panel"></div>
+<div id="overlay">
+ <div id="menu" class="panel">
+  <div style="font-size:12px;letter-spacing:3px;color:#8fd5ff">SIMULADOR ESCOLAR ANGOLANO</div>
+  <h1>EU NA ESCOLA 3D</h1>
+  <p>Constrói a tua vida escolar: explora a escola, frequenta aulas, faz provas, conhece colegas e completa trabalhos para ganhar dinheiro.</p>
+  <div class="grid">
+   <div class="card"><b>🎓 Escola</b><br>Entrada 12h30 · Saída 18h05</div>
+   <div class="card"><b>💰 Economia</b><br>Saldo inicial 100.000 Kz · Propina 50.000 Kz</div>
+   <div class="card"><b>🧹 Trabalhos</b><br>Casa de banho 300 Kz · Pátio 200 Kz</div>
+   <div class="card"><b>📚 Campanha</b><br>5 dias de desafios e avaliação final</div>
+  </div>
+  <label style="font-size:12px">Nome do estudante</label><br><input id="playerName" maxlength="18" placeholder="Escreve o teu nome" style="width:100%;padding:12px;border-radius:9px;border:0;margin:5px 0 10px">
+  <label style="font-size:12px">Personagem</label>
+  <select id="skin" style="width:100%;padding:12px;border-radius:9px;margin:5px 0 10px">
+   <option value="0">Estudante — pele castanha</option><option value="1">Estudante — pele escura</option><option value="2">Estudante — pele clara</option>
+  </select>
+  <button id="start" class="gold" style="width:100%;font-size:15px">COMEÇAR A JOGAR</button>
+  <button id="continue" style="width:100%;margin-top:7px">CONTINUAR JOGO GUARDADO</button>
+  <p style="font-size:11px">Versão 1.1 · Jogo individual · Guarda automaticamente neste dispositivo. Requer internet para carregar o motor 3D.</p>
+ </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+let scene,camera,renderer,player,clock3,started=false,paused=false,move={x:0,y:0},keys={},last=0;
+let state={name:'Estudante',cash:100000,day:1,minutes:720,grade:0,attendance:0,missions:[],tasks:{bath:false,yard:false},tuitionPaid:false,stage:0,skin:0};
+const objects=[],interactables=[];
+const skinColors=[0x985d3f,0x573522,0xd49b75];
+function save(){try{localStorage.setItem('euNaEscola3D_save',JSON.stringify(state))}catch(e){}}
+function load(){try{let s=JSON.parse(localStorage.getItem('euNaEscola3D_save'));if(s){state={...state,...s};return true}}catch(e){}return false}
+function mat(color,rough=.9){return new THREE.MeshStandardMaterial({color,roughness:rough})}
+function box(x,y,z,w,h,d,color,coll=true){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x,y,z);scene.add(m);if(coll)objects.push({x,z,w,d,top:y+h/2});return m}
+function label(text,x,y,z,color='#fff'){let c=document.createElement('canvas'),ctx=c.getContext('2d');c.width=512;c.height=128;ctx.fillStyle='rgba(5,18,30,.78)';ctx.fillRect(0,0,512,128);ctx.fillStyle=color;ctx.font='bold 48px Arial';ctx.textAlign='center';ctx.fillText(text,256,82);let tex=new THREE.CanvasTexture(c),sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));sp.position.set(x,y,z);sp.scale.set(7,1.75,1);scene.add(sp);return sp}
+function building(name,x,z,w,d,color,doorType){
+ box(x,2.2,z,w,4.4,d,color);box(x,4.5,z,w+.25,.25,d+.25,0x263a4d);
+ box(x,1.1,z+d/2+.08,1.6,2.2,.18,0x65452e,false);
+ for(let i=-1;i<=1;i++){let win=box(x+i*w*.28,2.9,z+d/2+.1,1.1,1,.12,0x8ed5e8,false)}
+ label(name,x,5.7,z+d/2+1,'#ffe28a');
+ interactables.push({x,z,range:5,type:doorType,name});
+}
+function tree(x,z){let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22,.3,1.8,7),mat(0x76502f));trunk.position.set(x,.9,z);scene.add(trunk);let crown=new THREE.Mesh(new THREE.SphereGeometry(1.35,8,7),mat(0x2d7c4b));crown.position.set(x,2.4,z);scene.add(crown)}
+function createPerson(x,z,shirt=0x2a4e7d,skin=0x985d3f,isTeacher=false){
+ let g=new THREE.Group();let body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.75,4,8),mat(shirt));body.position.y=1.2;g.add(body);
+ let head=new THREE.Mesh(new THREE.SphereGeometry(.38,16,12),mat(skin));head.position.y=2.05;g.add(head);
+ // Detalhes faciais 3D: olhos, sobrancelhas, nariz e boca.
+ for(let side of [-1,1]){
+  let eye=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),mat(0xf5eee2));eye.position.set(side*.13,2.10,.333);g.add(eye);
+  let pupil=new THREE.Mesh(new THREE.SphereGeometry(.022,8,6),mat(0x171311));pupil.position.set(side*.13,2.10,.371);g.add(pupil);
+  let brow=new THREE.Mesh(new THREE.BoxGeometry(.12,.025,.035),mat(0x241813));brow.position.set(side*.13,2.19,.34);g.add(brow);
+ }
+ let nose=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),mat(skin));nose.scale.set(.75,1.15,.75);nose.position.set(0,2.02,.37);g.add(nose);
+ let mouth=new THREE.Mesh(new THREE.BoxGeometry(.13,.025,.025),mat(0x542a25));mouth.position.set(0,1.91,.35);g.add(mouth);
+ let hair=new THREE.Mesh(new THREE.SphereGeometry(.4,12,8),mat(0x171311));hair.scale.y=.55;hair.position.y=2.31;g.add(hair);
+ for(let side of [-1,1]){let leg=new THREE.Mesh(new THREE.BoxGeometry(.2,.65,.22),mat(0x26313e));leg.position.set(side*.17,.38,0);g.add(leg)}
+ g.position.set(x,0,z);scene.add(g);return g;
+}
+function init3D(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc9df);scene.fog=new THREE.Fog(0x9bc9df,38,105);
+ camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,200);
+ renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.4));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;$('game').appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x53634b,2));
+ let sun=new THREE.DirectionalLight(0xffffff,1.2);sun.position.set(-15,25,12);scene.add(sun);
+ box(0,-.6,0,100,1,100,0x6b9c58,false);
+ // Caminhos e pátio
+ box(0,-.04,8,18,.08,22,0xb9ad91,false);box(0,-.02,-7,30,.08,8,0xb9ad91,false);
+ // Escola e zonas
+ building('DIRECÇÃO',-12,-15,9,7,0xd7c6a5,'office');
+ building('SALA 10A',0,-19,9,7,0xe5d5b7,'class');
+ building('SALA 10B',11,-15,8,7,0xd9c6a5,'class2');
+ building('BIBLIOTECA',-12,1,9,7,0xd8b98f,'library');
+ building('CANTINA',11,2,8,7,0xe0c28e,'canteen');
+ building('CASA DE BANHO',-12,16,8,6,0xb5c7c9,'bath');
+ building('PORTÃO',0,27,12,1,0x43586b,'gate');
+ // Muros de limite
+ box(-24,1,0,1,2,52,0xe0d7c7);box(24,1,0,1,2,52,0xe0d7c7);box(0,1,-25,48,2,1,0xe0d7c7);
+ for(let i=0;i<14;i++){tree(-20+(i%7)*6, -22+Math.floor(i/7)*43)}
+ // bancos e ponto de trabalho no pátio
+ interactables.push({x:0,z:8,range:5,type:'yard',name:'Pátio'});
+ for(let i=0;i<4;i++){box(-4+i*2,.45,5,1.6,.25,.6,0x805332,false)}
+ // NPCs
+ for(let i=0;i<7;i++){
+  let px=-6+(i%4)*4,pz=-4+Math.floor(i/4)*5;
+  createPerson(px,pz,[0x315d89,0x8d3c48,0x35684c][i%3],[0x985d3f,0x573522,0xc38b68][i%3]);
+  interactables.push({x:px,z:pz,range:2.8,type:'npc',name:['Ana','Mateus','Joana','Paulo','Marta','Nelson','Lúcia'][i]});
+ }
+ createPerson(-12, -10,0x343b48,0x985d3f,true);
+ interactables.push({x:-12,z:-10,range:3.5,type:'teacher',name:'Professor'});
+
+ player=createPerson(0,20,0x244f86,skinColors[state.skin||0]);player.scale.set(1.08,1.08,1.08);
+ camera.position.set(0,8,29);camera.lookAt(0,1,17);
+ clock3=new THREE.Clock();
+ window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+}
+function say(msg){$('message').textContent=msg;$('message').style.display='block';setTimeout(()=>$('message').style.display='none',2400)}
+function updateHUD(){
+ $('cash').textContent=state.cash.toLocaleString('pt-PT')+' Kz';$('clock').textContent=String(Math.floor(state.minutes/60)).padStart(2,'0')+':'+String(state.minutes%60).padStart(2,'0');
+ $('day').textContent=state.day+' / 5';$('grade').textContent=state.grade+'%';
+ const goals=['Chega ao portão da escola.','Entra na sala 10A e assiste à aula.','Vai à biblioteca e estuda.','Completa um trabalho na escola.','Faz a prova final na sala 10B.'];
+ $('mission').innerHTML='<b>MISSÃO DO DIA '+state.day+'</b><br>'+goals[Math.min(state.day-1,4)]+'<br><span style="color:#ffd76a">Propina: 50.000 Kz</span>';
+}
+function near(){let p=player.position;let best=null,dist=999;for(let o of interactables){let d=Math.hypot(p.x-o.x,p.z-o.z);if(d<o.range&&d<dist){best=o;dist=d}}return best}
+function openDialog(title,body,buttons){
+ let d=$('dialog');d.innerHTML='<h2>'+title+'</h2><p>'+body+'</p>'+buttons.map(b=>'<button data-act="'+b.act+'">'+b.label+'</button>').join('')+'<button data-act="close">FECHAR</button>';d.style.display='block';
+ d.querySelectorAll('button').forEach(b=>b.onclick=()=>{let a=b.dataset.act;d.style.display='none';action(a)});
+}
+function action(a){
+ if(a==='close')return;
+ if(a==='class'||a==='class2'){
+  if(state.minutes<750){say('A aula começa às 12h30. Aguarda um pouco.');return}
+  state.attendance++;state.grade=Math.min(100,state.grade+12);state.minutes+=45;state.stage=Math.max(state.stage,1);say('Aula concluída! +12% na avaliação.');advanceIfDone();
+ }else if(a==='bath'){if(state.tasks.bath){say('Já concluíste este trabalho hoje.');return}state.tasks.bath=true;state.cash+=300;state.minutes+=15;say('Casa de banho organizada: +300 Kz.');}
+ else if(a==='yard'){if(state.tasks.yard){say('Já limpaste o pátio hoje.');return}state.tasks.yard=true;state.cash+=200;state.minutes+=12;say('Pátio limpo: +200 Kz.');}
+ else if(a==='library'){state.grade=Math.min(100,state.grade+8);state.minutes+=30;say('Estudaste na biblioteca: +8% na avaliação.');}
+ else if(a==='canteen'){if(state.cash>=500){state.cash-=500;state.minutes+=15;say('Compraste um lanche por 500 Kz.')}else say('Dinheiro insuficiente para o lanche.')}
+ else if(a==='office'){openDialog('Direcção','A propina mensal é de 50.000 Kz. Multa por falta: 1.000 Kz. Cartão vermelho: 3.000 Kz.',[{act:'tuition',label:'Pagar propina (50.000 Kz)'}]);}
+ else if(a==='tuition'){if(state.tuitionPaid){say('A propina deste mês já está paga.')}else if(state.cash>=50000){state.cash-=50000;state.tuitionPaid=true;say('Propina paga com sucesso!')}else say('Ainda não tens 50.000 Kz.')}
+ else if(a==='gate'){say('Bem-vindo à escola! Vai para a sala 10A.');state.stage=Math.max(state.stage,1);}
+ else if(a==='talk'){state.grade=Math.min(100,state.grade+2);state.minutes+=5;say('Boa conversa! Fizeste amizade e ganhaste +2% de participação.');state.missions.push('conversa');}
+ else if(a==='teacher'){state.minutes+=5;say('Professor: Não faltes às aulas, estuda e prepara-te para a prova final.');}
+ else if(a==='test'){if(state.grade<20){say('Estuda primeiro na biblioteca antes da prova.');return}state.grade=Math.min(100,state.grade+20);state.minutes+=35;say('Prova concluída! +20% na avaliação.');advanceIfDone();}
+ else if(a==='map'){openDialog('Mapa da escola','Direcção: noroeste. Salas 10A e 10B: norte. Biblioteca: oeste. Cantina: este. Casa de banho: sudoeste. Pátio: centro.',[])}
+ else if(a==='bag'){openDialog('Mochila de '+state.name,'Caderno · Caneta · Manual de Português · Manual de Matemática<br>Presenças: '+state.attendance+'<br>Missões concluídas: '+state.missions.length,[{act:'close',label:'Está bem'}])}
+ save();updateHUD();
+}
+function advanceIfDone(){if(state.day===5&&state.grade>=70){say('Parabéns! Terminaste a campanha escolar!');state.stage=5;save()} }
+function interact(){
+ let o=near();if(!o){say('Não há nada perto para interagir. Aproxima-te de uma sala ou personagem.');return}
+ const map={class:['Aula na Sala 10A','Entra na aula para aprender e melhorar a tua nota.',[{act:'class',label:'Assistir à aula'}]],class2:['Sala 10B','Aqui acontecem as provas.',[{act:'test',label:'Fazer prova'}]],bath:['Trabalho: casa de banho','Organiza a casa de banho e recebe 300 Kz.',[{act:'bath',label:'Fazer trabalho (+300 Kz)'}]],yard:['Trabalho: pátio','Varre e organiza o pátio da escola para receber 200 Kz.',[{act:'yard',label:'Limpar pátio (+200 Kz)'}]],library:['Biblioteca','Estuda para melhorar a avaliação.',[{act:'library',label:'Estudar'}]],canteen:['Cantina','Compra um lanche por 500 Kz.',[{act:'canteen',label:'Comprar lanche'}]],office:['Direcção','Consulta a situação das propinas.',[{act:'office',label:'Falar com a direcção'}]],gate:['Portão da escola','A entrada principal da escola.',[{act:'gate',label:'Entrar'}]],npc:['Colega: '+o.name,'Conversa com o teu colega e melhora a participação escolar.',[{act:'talk',label:'Conversar'}]],teacher:['Professor','Pede orientação sobre as aulas e avaliações.',[{act:'teacher',label:'Falar com o professor'}]]};
+ if(map[o.type])openDialog(...map[o.type]);else say(o.name);
+}
+function updateMission(){ /* Os objectivos são activados nos pontos de interacção do mapa. */ }
+function frame(){
+ requestAnimationFrame(frame);if(!renderer)return;
+ let dt=Math.min(clock3.getDelta(),.05);
+ if(started&&!paused&&$('dialog').style.display!=='block'){
+  let speed=keys.Shift?8:4.3;let dx=move.x, dz=move.y;
+  if(keys.ArrowUp||keys.w)dz=-1;if(keys.ArrowDown||keys.s)dz=1;if(keys.ArrowLeft||keys.a)dx=-1;if(keys.ArrowRight||keys.d)dx=1;
+  let len=Math.hypot(dx,dz);if(len>1){dx/=len;dz/=len}
+  let nx=player.position.x+dx*speed*dt,nz=player.position.z+dz*speed*dt;
+  nx=Math.max(-22,Math.min(22,nx));nz=Math.max(-23,Math.min(25,nz));
+  player.position.x=nx;player.position.z=nz;
+  if(len>.05)player.rotation.y=Math.atan2(dx,dz);
+  camera.position.lerp(new THREE.Vector3(nx,7.5,nz+10),.08);camera.lookAt(nx,1.2,nz-2);
+  state.minutes+=dt*1.1;if(state.minutes>=1085){state.minutes=720;endDay()}
+  updateHUD();
+ }
+ renderer.render(scene,camera);
+}
+function endDay(){
+ if(state.attendance===0){state.cash=Math.max(0,state.cash-1000);say('Falta registada: multa de 1.000 Kz.')}
+ if(state.day<5){state.day++;state.attendance=0;state.tasks={bath:false,yard:false};state.minutes=720;say('Novo dia escolar!');}
+ else{say('Fim da semana escolar. A campanha terminou.');}
+ save();
+}
+function startGame(continuing=false){
+ if(!continuing){state={name:$('playerName').value.trim()||'Estudante',cash:100000,day:1,minutes:720,grade:0,attendance:0,missions:[],tasks:{bath:false,yard:false},tuitionPaid:false,stage:0,skin:Number($('skin').value)}}
+ $('overlay').style.display='none';started=true;paused=false;
+ if(!scene)init3D();else{player.position.set(0,0,20);player.children[1].material=mat(skinColors[state.skin||0])}
+ updateHUD();save();say('Bem-vindo, '+state.name+'! Explora a escola.');
+}
+$('start').onclick=()=>startGame(false);
+$('continue').onclick=()=>{if(load())startGame(true);else say('Ainda não existe jogo guardado neste dispositivo.')};
+$('interact').onclick=interact;$('bag').onclick=()=>action('bag');$('mapBtn').onclick=()=>action('map');
+$('pauseBtn').onclick=()=>{paused=!paused;$('pauseBtn').textContent=paused?'▶':'Ⅱ';say(paused?'Jogo pausado.':'Jogo retomado.')};
+$('jump').onclick=()=>{if(player){player.position.y=.65;setTimeout(()=>{if(player)player.position.y=0},350)}};
+$('run').onpointerdown=()=>keys.Shift=true;$('run').onpointerup=()=>keys.Shift=false;$('run').onpointerleave=()=>keys.Shift=false;
+window.addEventListener('keydown',e=>{keys[e.key]=true;if(e.key==='e'||e.key==='Enter')interact()});
+window.addEventListener('keyup',e=>keys[e.key]=false);
+let stick=$('stick'),nub=$('nub'),active=false;
+function stickMove(e){let r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,L=Math.hypot(dx,dy),max=43;if(L>max){dx=dx/L*max;dy=dy/L*max}nub.style.left=(37+dx)+'px';nub.style.top=(37+dy)+'px';move.x=dx/max;move.y=dy/max}
+stick.onpointerdown=e=>{active=true;stick.setPointerCapture(e.pointerId);stickMove(e)};
+stick.onpointermove=e=>{if(active)stickMove(e)};
+stick.onpointerup=stick.onpointercancel=()=>{active=false;move={x:0,y:0};nub.style.left='37px';nub.style.top='37px'};
+$('dialog').addEventListener('click',e=>{if(e.target.dataset.act==='yard'){}});
+$('mission').addEventListener('click',()=>{});
+frame();
+})();
+</script>
+</body></html>
